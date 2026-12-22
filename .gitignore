@@ -1,0 +1,9 @@
+# Segredos e configuração local — nunca publicar
+config.json
+pc-agent-token.txt
+*.key
+.env
+
+# Python
+__pycache__/
+*.pyc
