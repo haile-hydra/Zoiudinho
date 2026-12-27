@@ -39,7 +39,7 @@ Pré-requisitos no celular: Termux e Termux:API (F-Droid),
 `pkg install python termux-api`, bateria do Termux sem restrições.
 
 ```bash
-cd ~/storage/downloads/verbena-redmi
+cd Zoiudinho
 python server.py
 ```
 
