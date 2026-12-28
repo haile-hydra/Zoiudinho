@@ -210,7 +210,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": ok, "fallback": not ok})
         if url.path == "/api/chat":
             try:
-                length = min(int(self.headers.get("Content-Length") or 0), 65536)
+                try:
+                    length = max(0, min(int(self.headers.get("Content-Length") or 0), 65536))
+                except ValueError:
+                    length = 0
                 payload = json.loads(self.rfile.read(length) or b"[]")
                 if isinstance(payload, dict):
                     history = payload.get("history") or []
