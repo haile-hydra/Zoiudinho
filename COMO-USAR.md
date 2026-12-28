@@ -74,7 +74,22 @@ e tempo ligado na rede de casa, porta 8766, com token.
 1. No ThinkPad, extrai o ZIP em Downloads e roda no PowerShell:
    `cd $HOME\Downloads\verbena-redmi` e depois
    `& "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe" pc-agent.py`
-   Ele mostra o token; deixa a janela aberta. Firewall: só rede privada.
+   Ele mostra o token; deixa a janela aberta.
+   **Firewall (obrigatório):** o agente escuta em `0.0.0.0:8766` em HTTP
+   claro, ou seja, o token viaja legível na rede local. Limita a porta
+   à rede privada de casa — no PowerShell como administrador, uma vez:
+
+   ```powershell
+   New-NetFirewallRule -DisplayName "Verbena pc-agent 8766" -Direction Inbound -Protocol TCP -LocalPort 8766 -Profile Private -RemoteAddress LocalSubnet -Action Allow
+   ```
+
+   Se o Windows perguntar ao arrancar o agente, permite só em **redes
+   privadas** (desmarca públicas). Nunca abras a porta 8766 no router
+   (sem port-forward) nem corras o agente em Wi-Fi público. Opcional,
+   para escutar só no IP de casa do PC: `$env:VERBENA_PC_BIND="192.168.x.x"`
+   antes de arrancar. Para trocar o token: apaga `pc-agent-token.txt`
+   ao lado do script, reinicia o agente e volta a correr o
+   `configurar-pc.py` no Redmi.
 2. No Redmi, extrai o mesmo ZIP e roda `python configurar-pc.py`:
    Enter aceita o IP guardado, cola o token (pode colar a linha
    inteira "Token para colar no Redmi: ...").

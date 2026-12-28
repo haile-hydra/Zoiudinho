@@ -58,8 +58,16 @@ Guia completo, incluindo cérebro e painel do PC, em
 - Chave de API e token do PC ficam em
   `~/.config/verbena-redmi/config.json` (pasta privada do Termux,
   `chmod 600`), fora do repositório — o `.gitignore` protege isso.
-- O agente do PC é só de leitura, exige token e só deve rodar na
-  rede de casa.
+- Os POST do servidor exigem um token de sessão gerado a cada
+  arranque e injetado na página: pedidos sem `Origin` (formulário ou
+  imagem de outro site) levam 403.
+- O agente do PC (`pc-agent.py`) é só de leitura e exige token
+  (comparado com `hmac.compare_digest`), mas escuta em `0.0.0.0:8766`
+  em HTTP claro — o token viaja legível na rede local. Só rede de
+  casa: firewall do Windows apenas no perfil **privado**, limitado à
+  sub-rede local (regra pronta no [COMO-USAR.md](COMO-USAR.md)),
+  nunca port-forward no router nem rede pública. Para apertar mais,
+  `VERBENA_PC_BIND=<IP LAN do PC>` escuta só nessa interface.
 
 ## Arquivos
 

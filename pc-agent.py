@@ -20,6 +20,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TOKEN_FILE = os.path.join(ROOT, "pc-agent-token.txt")
 PORT = 8766
+# 0.0.0.0 porque o Redmi é outro aparelho da rede de casa. Para apertar,
+# VERBENA_PC_BIND=<IP LAN do PC> escuta só nessa interface. O token vai em
+# HTTP claro: só rede privada de casa, firewall limitado (ver COMO-USAR.md),
+# nunca port-forward nem rede pública.
+BIND = os.environ.get("VERBENA_PC_BIND", "0.0.0.0")
 
 if os.path.exists(TOKEN_FILE):
     TOKEN = open(TOKEN_FILE, encoding="utf-8").read().strip()
@@ -239,6 +244,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Agente do PC a ouvir na porta {PORT} (rede de casa). Ctrl+C para parar.")
+    print(f"Agente do PC a ouvir em {BIND}:{PORT} (só rede de casa). Ctrl+C para parar.")
+    print("Aviso: HTTP sem TLS, o token vai em claro na LAN. Firewall só em")
+    print("rede privada, nunca abrir a porta no router (sem port-forward).")
     print(f"Token para colar no Redmi: {TOKEN}")
-    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    ThreadingHTTPServer((BIND, PORT), Handler).serve_forever()
