@@ -1,3 +1,5 @@
+![Zoiudinho](capa.png)
+
 # Zoiudinho 👀
 
 Um celular Android antigo transformado em companheirinho de bancada:
