@@ -6,12 +6,14 @@ CPU, RAM, disco C: e tempo ligado. Escuta na rede de casa na porta 8766
 e exige um token, gerado na primeira execução e guardado ao lado do script.
 """
 import ctypes
+import hmac
 import json
 import os
 import secrets
 import re
 import shutil
 import subprocess
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -213,16 +215,22 @@ def stats():
     }
 
 
+# Contadores globais: um pedido de cada vez.
+STATS_LOCK = threading.Lock()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
     def do_GET(self):
-        if self.path != "/stats" or self.headers.get("X-Verbena-Token") != TOKEN:
+        if self.path != "/stats" or not hmac.compare_digest((self.headers.get("X-Verbena-Token") or "").encode(), TOKEN.encode()):
             self.send_response(403)
             self.end_headers()
             return
-        body = json.dumps(stats()).encode()
+        with STATS_LOCK:
+            data = stats()
+        body = json.dumps(data).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))

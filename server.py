@@ -14,7 +14,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -91,6 +91,8 @@ def ai_chat(history, style="classico"):
     system = (cfg.get("system") or SYSTEM_PROMPT) + PERSONALITIES.get(style, PERSONALITIES["classico"])
     messages = [{"role": "system", "content": system}]
     for item in history[-12:]:
+        if not isinstance(item, dict):
+            continue
         role = item.get("role")
         content = str(item.get("content", ""))[:2000]
         if role in ("user", "assistant") and content:
@@ -106,7 +108,10 @@ def ai_chat(history, style="classico"):
     )
     with urllib.request.urlopen(req, timeout=60) as resp:
         data = json.load(resp)
-    return data["choices"][0]["message"]["content"].strip()
+    try:
+        return str(data["choices"][0]["message"]["content"]).strip()
+    except (KeyError, IndexError, TypeError):
+        return None
 
 
 def pc_stats():
@@ -148,7 +153,7 @@ def battery_loop():
         time.sleep(60)
 
 
-class Handler(SimpleHTTPRequestHandler):
+class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
@@ -208,7 +213,10 @@ class Handler(SimpleHTTPRequestHandler):
                 length = min(int(self.headers.get("Content-Length") or 0), 65536)
                 payload = json.loads(self.rfile.read(length) or b"[]")
                 if isinstance(payload, dict):
-                    history, style = payload.get("history") or [], str(payload.get("style") or "classico")
+                    history = payload.get("history") or []
+                    style = str(payload.get("style") or "classico")
+                    if style not in PERSONALITIES:
+                        style = "classico"
                 else:
                     history, style = payload, "classico"
                 reply = ai_chat(history if isinstance(history, list) else [], style)
