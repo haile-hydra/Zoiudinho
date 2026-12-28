@@ -209,6 +209,16 @@ const EYE_STYLES = [
   ['alien', 'olhinhos de alien, humor curioso'], ['diabo', 'olhinhos do diabo, humor pesado'],
   ['anjinho', 'olhinhos de anjinho, humor doce']
 ];
+/* Voz por estilo: tom e ritmo mudam com a personalidade (v9) */
+const VOICE_PROFILES = {
+  classico: { rate: 1.05, pitch: 1.0 },  toon:    { rate: 1.28, pitch: 1.35 },
+  button:   { rate: 0.88, pitch: 0.72 }, robo:    { rate: 0.98, pitch: 0.58 },
+  gato:     { rate: 0.82, pitch: 0.78 }, badboy:  { rate: 1.08, pitch: 0.85 },
+  estrela:  { rate: 0.94, pitch: 1.3 },  coracao: { rate: 1.02, pitch: 1.25 },
+  alien:    { rate: 1.16, pitch: 1.62 }, diabo:   { rate: 0.78, pitch: 0.5 },
+  anjinho:  { rate: 0.92, pitch: 1.52 }
+};
+function voiceProfile() { return VOICE_PROFILES[EYE_STYLES[styleIdx][0]] || VOICE_PROFILES.classico; }
 const EYE_COLORS = [
   ['#7df9ff', 'azul neon'], ['#8dffb0', 'verde'], ['#ffb3ec', 'rosa'],
   ['#c39bff', 'roxo'], ['#ffd479', 'amarelo'], ['#ff9d6c', 'laranja'], ['#ff7d7d', 'vermelho']
@@ -255,9 +265,9 @@ face.addEventListener('pointerdown', () => {
 function clock() {
   const now = new Date();
   document.getElementById('clock').textContent =
-    now.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+    now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   document.getElementById('date').textContent =
-    now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
+    now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const h = now.getHours();
   if ((h >= 23 || h < 7) && !face.className) setMood('sleepy', 0);
 }
@@ -267,7 +277,7 @@ async function battery() {
     const s = await (await fetch('/api/status')).json();
     if (s.battery && s.battery.level != null) {
       document.getElementById('battery').textContent =
-        `🔋 ${s.battery.level}%${s.battery.charging ? ' ⚡' : ''} · ${Math.round(s.battery.temp)}°C`;
+        `🔋 ${s.battery.level}%${s.battery.charging ? ' ⚡' : ''} · ${Math.round(s.battery.temp ?? 0)}°C`;
       return s.battery;
     }
   } catch (e) {}
@@ -310,7 +320,10 @@ addEventListener('touchend', e => {
   const dx = e.changedTouches[0].clientX - touchX; touchX = null;
   if (Math.abs(dx) > 70) showDash(dx < 0);
 }, {passive:true});
+let pcBusy = false;
 async function pc() {
+  if (pcBusy) return null;
+  pcBusy = true;
   try {
     const s = await (await fetch('/api/pc')).json();
     if (s.pc) {
@@ -331,10 +344,11 @@ async function pc() {
       return s.pc;
     }
   } catch (e) {}
+  finally { pcBusy = false; }
   document.getElementById('pc').textContent = '';
   return null;
 }
-pc(); setInterval(pc, 2000);
+pc(); setInterval(() => { if (!document.hidden && document.body.classList.contains('dash')) pc(); }, 2000);
 function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
 const history = [];
 function browserVoice() {
@@ -348,11 +362,12 @@ async function say(text) {
   // Voz do Chrome primeiro: enfileira frase a frase, sem atropelar nem sumir.
   if ('speechSynthesis' in window) {
     speechSynthesis.cancel();
-    const chunks = text.match(/[^.!?…]+[.!?…]*/g) || [text];
+    const chunks = (text.match(/[^.!?…]+[.!?…]*/g) || [text]).map(c => c.trim()).filter(Boolean);
+    if (!chunks.length) return;
     let spoke = false;
     for (const chunk of chunks) {
-      const u = new SpeechSynthesisUtterance(chunk.trim());
-      u.lang = 'pt-BR'; u.rate = 1.14; u.pitch = 1.05;
+      const u = new SpeechSynthesisUtterance(chunk);
+      u.lang = 'pt-BR'; const vp = voiceProfile(); u.rate = vp.rate; u.pitch = vp.pitch;
       const voice = browserVoice();
       if (voice) u.voice = voice;
       u.onstart = () => { spoke = true; };
@@ -370,6 +385,7 @@ async function say(text) {
 }
 async function chat(raw) {
   history.push({ role: 'user', content: raw });
+  if (history.length > 24) history.splice(0, history.length - 24);
   bubble.textContent = 'Pensando…';
   setMood('listening', 0);
   try {
@@ -400,7 +416,7 @@ async function command(raw) {
     return say(b ? `Estou com ${b.level} por cento de bateria${b.charging ? ', carregando' : ''}.`
                  : 'Não consigo ler a bateria. O Termux:API está instalado?');
   }
-  if (/computador|thinkpad|pc|cpu|processador/.test(text)) {
+  if (/computador|thinkpad|\bpc\b|cpu|processador/.test(text)) {
     const s = await pc();
     return say(s ? `O ThinkPad está com CPU a ${s.cpu_percent} por cento, RAM ${s.ram_used_gb} de ${s.ram_total_gb} gigas e ${s.disk_free_gb} gigas livres no disco.`
                  : 'Não consigo falar com o ThinkPad agora. O agente do PC está ligado?');
