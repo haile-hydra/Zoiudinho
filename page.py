@@ -188,6 +188,16 @@ PAGE = r"""<!doctype html>
   </div>
 </div>
 <script>
+/* Token de sessão injetado pelo server.py: os POST /api/* exigem-no.
+   Uma página de outro site não consegue lê-lo (CORS) nem pôr o cabeçalho. */
+const SESSION = '__VERBENA_SESSION__';
+const _fetch = window.fetch.bind(window);
+window.fetch = (url, opts = {}) => {
+  if (typeof url === 'string' && url.startsWith('/api/')) {
+    opts = { ...opts, headers: { ...(opts.headers || {}), 'X-Verbena-Session': SESSION } };
+  }
+  return _fetch(url, opts);
+};
 const face = document.getElementById('face'), bubble = document.getElementById('bubble');
 const eyes = [document.getElementById('eyeL'), document.getElementById('eyeR')];
 let moodTimer = null, torchOn = false;

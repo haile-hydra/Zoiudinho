@@ -5,8 +5,10 @@ Serve a cara em http://127.0.0.1:8080 e executa apenas ações fixas e seguras:
 falar (TTS), lanterna, vibrar e abrir apps conhecidos do próprio Redmi.
 Nenhum comando arbitrário, nada exposto à rede: só loopback.
 """
+import hmac
 import json
 import os
+import secrets
 import shutil
 import subprocess
 import sys
@@ -23,6 +25,10 @@ from page import PAGE  # noqa: E402
 PORT = int(os.environ.get("VERBENA_PORT", "8080"))
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 ORIGINS = {f"http://{h}" for h in HOSTS}
+# Token de sessão por arranque: injetado na página e exigido nos POST.
+# Fecha pedidos sem Origin (form/img de outro site, apps locais sem o token);
+# quem abre a página no próprio Redmi recebe-o, por isso não quebra o robozinho.
+SESSION_TOKEN = secrets.token_urlsafe(32)
 
 # Apps que a Verbena pode abrir no Redmi: intents genéricos do Android.
 APPS = {
@@ -170,9 +176,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def allowed(self):
+    def allowed(self, require_session=False):
         origin = self.headers.get("Origin")
-        if self.headers.get("Host") in HOSTS and (origin is None or origin in ORIGINS):
+        ok = self.headers.get("Host") in HOSTS and (origin is None or origin in ORIGINS)
+        if ok and require_session:
+            ok = hmac.compare_digest(
+                (self.headers.get("X-Verbena-Session") or "").encode(),
+                SESSION_TOKEN.encode(),
+            )
+        if ok:
             return True
         self.send_json({"error": "forbidden"}, 403)
         return False
@@ -190,7 +202,7 @@ class Handler(BaseHTTPRequestHandler):
                 stats = None
             return self.send_json({"pc": stats})
         if path in ("/", "/index.html"):
-            body = PAGE.encode()
+            body = PAGE.replace("__VERBENA_SESSION__", SESSION_TOKEN).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -200,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"error": "not found"}, 404)
 
     def do_POST(self):
-        if not self.allowed():
+        if not self.allowed(require_session=True):
             return
         url = urlsplit(self.path)
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
